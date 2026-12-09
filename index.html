@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>廢棄醫院 · 3D 走廊探險 | Map → 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+  <script type="module" crossorigin src="./assets/index-DeNK0fXZ.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-D-muQIo5.css">
+</head>
+<body>
+  <main id="stage">
+    <canvas id="gl"></canvas>
+    <div id="vignette" aria-hidden="true"></div>
+
+    <!-- Minimal Immersive Top HUD -->
+    <header id="hudTop">
+      <div class="brand-badge">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <div>
+          <div class="brand-title">廢棄醫院 · 東翼走廊</div>
+          <div class="brand-sub">ABANDONED WARD · 4K 3D RECONSTRUCTION</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="hudFlash" class="pill-btn on" type="button" title="開關手電筒 (F)">
+          <span class="status-led" aria-hidden="true"></span>
+          <span>手電筒</span>
+          <kbd>F</kbd>
+        </button>
+        <button id="togglePanel" class="pill-btn" type="button" aria-expanded="false" aria-controls="panel">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line>
+            <line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line>
+            <line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line>
+          </svg>
+          <span>調整參數</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Minimal Bottom Exploration Dock -->
+    <div id="hudBottom">
+      <div class="dock" role="toolbar" aria-label="探險工具列">
+        <button id="dockFlash" class="dock-btn on" type="button">手電筒 <kbd>F</kbd></button>
+        <button id="dockGlow" class="dock-btn" type="button">螢光球 <kbd>G</kbd></button>
+        <button id="dockBasket" class="dock-btn" type="button">籃球 <kbd>B</kbd></button>
+        <button id="dockPaint" class="dock-btn" type="button">漆彈 <kbd>P</kbd></button>
+        <span class="dock-sep" aria-hidden="true"></span>
+        <button id="dockReset" class="dock-btn" type="button">重置視角 <kbd>R</kbd></button>
+      </div>
+      <div class="hint-line">
+        <span id="hudHint">拖曳環視 · 右鍵平移 · 滾輪縮放 · WASD 飛行 · 按 G 丟出螢光球照明走廊</span>
+        <span id="hudBallCount" class="ball-badge"></span>
+      </div>
+    </div>
+
+    <div id="empty">拖曳圖片與貼圖至此，或等待場景載入</div>
+    <div id="drop">放開滑鼠以載入貼圖</div>
+    <div id="loader">
+      <div class="spinner"></div>
+      <div class="loader-text">重建 3D 走廊幾何中…</div>
+      <div class="loader-sub">載入 4K 場景與 Nano Banana 3 深度 / 法線貼圖</div>
+    </div>
+  </main>
+
+  <!-- Collapsible Engineering Control Drawer -->
+  <aside id="panel" aria-label="工程參數面板" aria-hidden="true">
+    <div class="panel-head">
+      <div>
+        <h2>Map → 3D 參數面板</h2>
+        <p class="sub">拖曳自訂圖片與 Nano Banana 3 貼圖至此即可自動分類替換。</p>
+      </div>
+      <button id="closePanel" class="icon-close" type="button" title="關閉面板">×</button>
+    </div>
+
+    <section>
+      <h3>貼圖槽位 (Maps)</h3>
+      <div id="slots" class="slots"></div>
+      <input id="file" type="file" accept="image/*" multiple hidden>
+    </section>
+
+    <section>
+      <h3>檢視模式 (View)</h3>
+      <div class="seg" id="mode">
+        <button data-v="0" class="on">彩色</button>
+        <button data-v="1">深度</button>
+        <button data-v="2">法線</button>
+        <button data-v="3">分割</button>
+      </div>
+      <div class="seg" id="surface">
+        <button data-v="mesh" class="on">網格表面</button>
+        <button data-v="points">點雲</button>
+      </div>
+      <label class="row"><span>網格精細度 (Detail)</span>
+        <select id="detail">
+          <option value="320">低 (320)</option>
+          <option value="512">中 (512)</option>
+          <option value="720">高 (720)</option>
+          <option value="1024" selected>極高 (1024)</option>
+          <option value="1440">超高 (1440)</option>
+        </select>
+      </label>
+      <label class="row"><span>點雲尺寸</span><input id="psize" type="range" min="0.5" max="4" step="0.1" value="1.6"></label>
+      <label class="check"><input id="isolate" type="checkbox"> 僅顯示分割出的物件</label>
+      <label class="check"><input id="showFg" type="checkbox" checked> 顯示前景物件</label>
+      <label class="check"><input id="sway" type="checkbox" checked> 相機呼吸微晃 (Sway)</label>
+    </section>
+
+    <section>
+      <h3>幾何重建 (Geometry)</h3>
+      <label class="row"><span>深度編碼</span>
+        <select id="encoding">
+          <option value="auto" selected>自動偵測</option>
+          <option value="rainbow">彩虹度量 (NB3)</option>
+          <option value="gray-near">灰階 (白=近)</option>
+          <option value="gray-far">灰階 (白=遠)</option>
+        </select>
+      </label>
+      <label class="check"><input id="shiftFix" type="checkbox" checked> 使用法線校正深度偏移</label>
+      <label class="row"><span>灰階深度範圍 <b id="rangeV"></b></span><input id="range" type="range" min="2" max="120" step="0.1" value="25"></label>
+      <label class="row"><span>灰階深度曲線</span>
+        <select id="curve"><option value="log" selected>對數 (Log)</option><option value="linear">線性 (Linear)</option></select>
+      </label>
+      <label class="row"><span>鏡頭視角 FOV <b id="fovV"></b></span><input id="fov" type="range" min="20" max="110" step="1" value="60"></label>
+      <label class="row"><span>邊緣裁切 <b id="edgeV"></b></span><input id="edge" type="range" min="0.02" max="0.6" step="0.01" value="0.08"></label>
+      <label class="row"><span>法線細化幾何</span><input id="refine" type="range" min="0" max="1" step="0.05" value="0.7"></label>
+      <label class="row"><span>深度平滑</span><input id="smooth" type="range" min="0" max="5" step="1" value="2"></label>
+      <label class="row"><span>遠景 / 天空</span>
+        <select id="sky"><option value="backdrop" selected>遠景背景</option><option value="hide">隱藏</option></select>
+      </label>
+    </section>
+
+    <section>
+      <h3>動態打光 (Light)</h3>
+      <label class="row"><span>重打光強度 (Relight)</span><input id="relight" type="range" min="0" max="1" step="0.01" value="0"></label>
+      <label class="row"><span>陰影 (Shadows)</span><input id="shadow" type="range" min="0" max="1" step="0.05" value="0.7"></label>
+      <label class="row"><span>鏡面高光 (Specular)</span><input id="spec" type="range" min="0" max="1.5" step="0.05" value="0.35"></label>
+      <label class="row"><span>主光強度</span><input id="sun" type="range" min="0" max="2" step="0.05" value="1"></label>
+      <label class="row"><span>主光角度</span><input id="langle" type="range" min="-180" max="180" step="1" value="40"></label>
+      <div id="lights" class="lights"></div>
+      <button id="addLight" class="wide">+ 新增 3D 點光源</button>
+      <p id="lightHint" class="help" style="display:none">在畫面中點擊光源即可選取並拖曳三軸移動。</p>
+    </section>
+
+    <section>
+      <h3>互動遊玩 (Play)</h3>
+      <div class="seg">
+        <button id="throwBasket">籃球 · B</button>
+        <button id="throwGlow">螢光球 · G</button>
+        <button id="throwPaint">漆彈 · P</button>
+      </div>
+      <button id="flash" class="wide on">手電筒 · F</button>
+      <label class="row"><span>環境變暗 (Darken)</span><input id="dark" type="range" min="0" max="1" step="0.01" value="0.58"></label>
+      <div class="seg">
+        <button id="clearBalls">清除球體</button>
+        <button id="clearPaint">清除漆彈</button>
+      </div>
+      <p class="help"><span id="playHint">按下快捷鍵朝準心拋出，或點選上方工具後在畫面點擊連發。</span> <span id="ballCount"></span></p>
+    </section>
+
+    <div class="panel-actions">
+      <button id="reset" class="wide">重置視角 (R)</button>
+      <button id="exportGlb" class="wide">匯出 3D 模型 (GLB)</button>
+    </div>
+    <p id="stats" class="stats"></p>
+    <p class="help">左鍵拖曳環視 · 右鍵/雙指平移 · 滾輪縮放 · W A S D Q E 飛行 · B 籃球 · G 螢光球 · P 漆彈 · F 手電筒 · R 重置</p>
+  </aside>
+
+</body>
+</html>
