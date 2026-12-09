@@ -1,0 +1,20 @@
+{
+  "name": "abandoned-hospital-3d",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5183 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5183 --strictPort",
+    "generate": "node --env-file=.env scripts/generate_maps.mjs"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@google/genai": "^3.8.0",
+    "sharp": "^0.33.5",
+    "vite": "^6.0.0"
+  }
+}

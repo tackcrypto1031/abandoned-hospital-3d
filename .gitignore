@@ -1,0 +1,7 @@
+.env
+.env.*
+node_modules/
+dist/
+work/
+*.mp4
+scripts/record_video.mjs
